@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}My region | {% endblock %}
+{% block content %}
+<div class="page wide">
+  <div class="head-row">
+    <h1 class="page-title">{{ region_names[me.home_region_id] }}</h1>
+    <a class="button" href="{{ url_for('new_request') }}">New request for a caller</a>
+  </div>
+  <p class="page-lead">Latest requests and reports in your region.</p>
+  <h2 class="section-title">Reports</h2>
+  <div class="table-scroll">
+  <table class="table log">
+    <thead>
+      <tr><th scope="col">Request</th><th scope="col">About</th><th scope="col">Text</th><th scope="col">Date</th></tr>
+    </thead>
+    <tbody>
+    {% for c in complaints %}
+      <tr>
+        <td><a href="{{ url_for('request_detail', request_id=c.request_id) }}">{{ c.request_id }}</a></td>
+        <td>{{ c.about }}</td><td class="wrap">{{ c.text }}</td><td>{{ c.created_at[:10] }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">No reports.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <h2 class="section-title">Requests</h2>
+  {% include "_request_list.html" %}
+</div>
+{% endblock %}

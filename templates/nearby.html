@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import category_filter, sort_filter %}
+{% block title %}Requests near you | {% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">{% endblock %}
+{% block content %}
+{% set sort = request.args.get('sort', 'new') %}
+{% set shown = rows|sort(attribute='created_at', reverse=(sort != 'old')) %}
+{% set points = district_points(me.regions, shown) %}
+<div class="nearby">
+  <section class="nearby-list" aria-labelledby="nearby-title">
+    {% if not me.verified %}<p class="notice">Your ID check is not done yet. You can look at requests, but you can’t accept them.</p>{% endif %}
+    <form method="get" id="nearby-filters">
+      <div class="nearby-head">
+        <h1 class="page-title" id="nearby-title">Requests near you</h1>
+        <label for="district-select" class="visually-hidden">District</label>
+        <select id="district-select" class="select">
+          <option value="">All districts</option>
+          {% for town, group in points|groupby('town') %}
+          <optgroup label="{{ town }}">
+            {% for p in group %}<option value="{{ p.key }}">{{ p.label }}{% if p.count %} ({{ p.count }}){% endif %}</option>{% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="nearby-filters">
+        {{ category_filter(categories, category_id) }}
+        {{ sort_filter(sort) }}
+        <button class="visually-hidden">Apply filters</button>
+      </div>
+    </form>
+    <p class="visually-hidden" role="status" id="map-status"></p>
+    <p class="district-filter" id="district-filter" hidden>
+      <span><span data-count></span> in <strong data-name></strong></span>
+      <button type="button" class="quiet" id="district-clear">Show all districts</button>
+    </p>
+    {% set rows = shown %}
+    {% include "_request_list.html" %}
+  </section>
+  <section class="nearby-map" aria-label="Map of districts with requests">
+    <p class="map-note">Only approximate areas are shown</p>
+    <div id="district-map" data-districts='{{ points|tojson }}'></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='map.js') }}"></script>
+<script src="{{ url_for('static', filename='filters.js') }}"></script>
+{% endblock %}

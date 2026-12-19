@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_macros.html" import category_filter, category_options, municipality_options %}
+{% block title %}Volunteer offers | {% endblock %}
+{% block content %}
+<div class="page">
+  <h1 class="page-title">{{ 'My offers' if me.role == 'volunteer' else 'Volunteer offers' }}</h1>
+  <p class="page-lead">What volunteers in your region can do.</p>
+
+  {% if me.role == 'volunteer' %}
+  <form class="card offer-form ask-form" method="post">
+    <div class="pair">
+      <div class="field">
+        <label class="field-label" for="offer-category">Kind of help</label>
+        <select class="input" id="offer-category" name="category_id">{{ category_options(categories) }}</select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="offer-region">Region</label>
+        <select class="input" id="offer-region" name="region_id">{% for r in me.regions %}<option value="{{ r }}">{{ region_names[r] }}</option>{% endfor %}</select>
+      </div>
+    </div>
+    <div class="pair">
+      <div class="field">
+        <label class="field-label" for="offer-municipality">Town</label>
+        <select class="input" id="offer-municipality" name="municipality">{{ municipality_options(municipalities) }}</select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="offer-when">When?</label>
+        <input class="input" id="offer-when" name="available_when" placeholder="Weekends">
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="offer-description">What can you do?</label>
+      <textarea class="input" id="offer-description" name="description" required></textarea>
+    </div>
+    <button>Save offer</button>
+  </form>
+  {% endif %}
+
+  <form class="search-form" method="get">
+    {{ category_filter(categories, category_id) }}
+    <button class="visually-hidden">Filter</button>
+  </form>
+  <div class="list-top">
+  {% if offers %}
+    <ul class="request-list" role="list">
+    {% for o in offers %}
+      <li class="card request-card">
+        <img class="photo" src="{{ url_for('static', filename=o.category_id|photo) }}" alt="" width="126" height="161" loading="lazy">
+        <span class="kind">{{ o.category }}</span>
+        <h3 class="title">{{ o.description }}</h3>
+        <p class="who"><span>{{ o.volunteer|short_name }}</span><span>{{ o.municipality }}</span></p>
+        <div class="footer"><span class="joined">{{ o.available_when|capitalize }}</span></div>
+      </li>
+    {% endfor %}
+    </ul>
+  {% else %}
+    <p class="card empty">No offers yet.</p>
+  {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='filters.js') }}"></script>{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import category_filter, sort_filter %}
+{% block title %}Search all Finland | {% endblock %}
+{% block content %}
+{% set sort = args.get('sort', 'new') %}
+{% set rows = rows|sort(attribute='created_at', reverse=(sort != 'old')) %}
+<div class="page wide">
+  <h1 class="page-title">Search all Finland</h1>
+  <form class="search-form" method="get" role="search">
+    <div class="search-box">
+      <label class="field-label" for="search-text">Town, district or keyword</label>
+      <input class="input" id="search-text" name="text" type="search" placeholder="Search requests" value="{{ args.get('text', '') }}">
+    </div>
+    {{ category_filter(categories, args.get('category_id', '')) }}
+    {{ sort_filter(sort) }}
+    <button class="visually-hidden">Search</button>
+  </form>
+  <ul class="responses" aria-label="Regional databases that answered">
+    <li>{{ stats|length }} of {{ region_names|length }} regions responded</li>
+    {% for s in stats %}
+      <li>{{ region_names[s.region_id] }} {{ s.ms }} ms{% if s.copy_name != 'primary' %} (backup){% endif %}</li>
+    {% endfor %}
+  </ul>
+  <p class="visually-hidden" role="status">{{ rows|length }} requests found</p>
+  {% include "_request_list.html" %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='filters.js') }}"></script>{% endblock %}

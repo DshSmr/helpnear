@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{# `request` here is the help request from service.get_request, not Flask's request. #}
+{% set r = request %}
+{% block title %}{{ r.description }} | {% endblock %}
+{% block content %}
+{% set active = assignments|selectattr('status', 'ne', 'cancelled')|list %}
+{% if access.owner %}
+  {% set partner = (active[0].name|first_name) if active else '' %}
+{% else %}
+  {% set partner = r.requester_name|first_name %}
+{% endif %}
+<div class="page">
+  <h1 class="page-title">{{ r.description }}</h1>
+  <p class="status-line">{{ r.status|capitalize }}, asked {{ r.created_at|ago }}. Stored in the {{ region_names[r.region_id] }} {{ copy }} database as {{ r.request_id }}.</p>
+
+  <div class="request-page">
+    <section class="card" aria-labelledby="requester-name">
+      <div class="requester">
+        <h2 id="requester-name">{{ r.requester_name|short_name }}</h2>
+        {% if r.requester_verified %}<span class="verified"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 7.2 5.8 10 11 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>ID verified</span>{% endif %}
+      </div>
+      <p class="request-text">{{ r.category }} in {{ r.district }}, {{ r.municipality }}. Needs {{ r.volunteers_needed }} volunteer{{ 's' if r.volunteers_needed > 1 }}.{% if r.created_by_operator %}<br>Asked by phone through an organisation operator.{% endif %}</p>
+
+      <div class="private">
+        <h3>Only visible to volunteers who joined</h3>
+        {% if access.see_address %}
+          <p>{{ r.address }}, {{ r.district }}, {{ r.municipality }}</p>
+          {% if r.requester_phone %}<a class="phone" href="tel:{{ r.requester_phone|replace(' ', '') }}">{{ r.requester_phone }}</a>{% endif %}
+        {% else %}
+          <p>{{ r.district }}, {{ r.municipality }}</p>
+          <p>The exact address and phone number appear after you join.</p>
+        {% endif %}
+      </div>
+
+      <div class="volunteers">
+        <h3>Volunteers</h3>
+        <ul role="list">
+          {% for a in assignments %}
+            <li>
+              <span>{{ a.name|short_name }}{% if a.volunteer_id == me.user_id %} (you){% endif %}{% if a.status == 'done' %}, helped{% elif a.status == 'cancelled' %}, cancelled{% endif %}</span>
+              {% if loop.first %}<span>{{ active|length }} of {{ r.volunteers_needed }} joined</span>{% endif %}
+              {% if access.owner and a.thanked %}
+                <span class="muted">Thanked</span>
+              {% elif access.owner %}
+                <form method="post" action="{{ url_for('thank', request_id=r.request_id) }}">
+                  <button name="volunteer_id" value="{{ a.volunteer_id }}" aria-label="Thank you, {{ a.name|first_name }}">Thank you</button>
+                </form>
+              {% endif %}
+            </li>
+          {% else %}
+            <li><span>{{ active|length }} of {{ r.volunteers_needed }} joined</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <div class="request-actions">
+        {% if access.accept %}
+          <form method="post" action="{{ url_for('accept', request_id=r.request_id) }}">
+            <button>I’ll help</button>
+          </form>
+        {% endif %}
+        {% if (access.owner or access.operator) and r.status in ['open', 'taken'] %}
+          <form method="post" action="{{ url_for('change_status', request_id=r.request_id) }}">
+            <button name="status" value="done">Help received</button>
+          </form>
+          <form method="post" action="{{ url_for('change_status', request_id=r.request_id) }}">
+            <button name="status" value="cancelled" class="quiet">Cancel request</button>
+          </form>
+        {% endif %}
+      </div>
+
+      {% if access.complain %}
+      <details class="report">
+        <summary>Report a problem to the organisation</summary>
+        <form method="post" action="{{ url_for('complain', request_id=r.request_id) }}">
+          <label class="field-label" for="complaint-text">What went wrong? The report is anonymous.</label>
+          <textarea class="input" id="complaint-text" name="text" required></textarea>
+          <button class="quiet">Send report</button>
+        </form>
+      </details>
+      {% endif %}
+
+      {% if complaints %}
+      <div class="report">
+        <h3 class="field-label">Reports for this request</h3>
+        {% for c in complaints %}<p>{{ c.text }} <span class="muted">{{ c.created_at[:10] }}</span></p>{% endfor %}
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="card chat" aria-labelledby="chat-title">
+      <h2 id="chat-title">{{ 'Chat with ' ~ partner if partner else 'Chat' }}</h2>
+      <ol class="messages" aria-live="polite">
+        {% for m in messages %}
+          <li class="message {{ 'mine' if m.sender_id == me.user_id }}">
+            <span class="meta">{{ 'You' if m.sender_id == me.user_id else m.sender|first_name }}<time datetime="{{ m.sent_at }}">{{ m.sent_at|clock }}</time></span>
+            <p>{{ m.text }}</p>
+          </li>
+        {% else %}
+          <li class="muted">No messages yet.</li>
+        {% endfor %}
+      </ol>
+      {% if access.chat %}
+      <form class="chat-form" method="post" action="{{ url_for('message', request_id=r.request_id) }}">
+        <label class="field-label" for="chat-text">Message</label>
+        <div class="row">
+          <input class="input" id="chat-text" name="text" placeholder="Write a message" autocomplete="off" required>
+          <button>Send</button>
+        </div>
+      </form>
+      {% else %}
+        <p class="chat-closed">The chat opens for the person who asked and the volunteers who joined.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Show the newest chat message.
+  var list = document.querySelector(".messages");
+  if (list) { list.scrollTop = list.scrollHeight; }
+</script>
+{% endblock %}

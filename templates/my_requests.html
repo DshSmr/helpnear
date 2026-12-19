@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}My requests | {% endblock %}
+{% block content %}
+<div class="page wide">
+  <div class="head-row">
+    <h1 class="page-title">My requests</h1>
+    <a class="button" href="{{ url_for('new_request') }}">Ask for help</a>
+  </div>
+  <p class="page-lead">Your requests are stored in the {{ region_names[me.home_region_id] }} database.</p>
+  <div class="list-top">
+    {% set rows = requests %}
+    {% include "_request_list.html" %}
+  </div>
+</div>
+{% endblock %}

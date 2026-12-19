@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Log in | {% endblock %}
+{% block content %}
+<div class="page">
+  <h1 class="page-title">How would you like to try HelpNear?</h1>
+  <p class="page-lead">Choose a role to explore the demo.</p>
+  <div class="login">
+    <img class="login-photo" src="{{ url_for('static', filename='img/walk_large.jpg') }}" alt="Two people walking along a snowy shore in Helsinki at sunset" width="574" height="628">
+    <ul class="roles" role="list">
+    {% for role, title, about in [
+         ('requester', 'I need help', 'Ask a neighbour for everyday help.'),
+         ('volunteer', 'Volunteer', 'Find a request in your area.'),
+         ('operator', 'Organisation operator', 'Create a request for someone who called.'),
+         ('admin', 'Administrator', 'Monitor databases and test recovery.')] %}
+      {# Demo users from Helsinki first, so the map opens on Helsinki. #}
+      {% set people = users[role]|selectattr('home_region_id', 'equalto', 'HEL')|list or users[role] %}
+      <li class="card role-card">
+        <div>
+          <h2 id="role-{{ role }}">{{ title }}</h2>
+          <p>{{ about }}</p>
+        </div>
+        <form method="post">
+          <input type="hidden" name="user_id" value="{{ people[0].user_id }}">
+          <button aria-describedby="role-{{ role }}">Log in</button>
+        </form>
+      </li>
+    {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

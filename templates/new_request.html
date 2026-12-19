@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_macros.html" import category_options, municipality_options %}
+{% set heading = 'New request for a caller' if me.role == 'operator' else 'Ask for help' %}
+{% block title %}{{ heading }} | {% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">{% endblock %}
+{% block content %}
+{% set districts = districts_by_town() %}
+{% set first_town = municipalities[0] %}
+<div class="page">
+  <h1 class="page-title">{{ heading }}</h1>
+  <div class="ask">
+    <form class="card ask-form" method="post">
+      {% if me.role == 'operator' %}
+      <div class="field">
+        <label class="field-label" for="for_user_id">Person who called</label>
+        <select class="input" id="for_user_id" name="for_user_id" required>
+          {% for p in people %}<option value="{{ p.user_id }}">{{ p.name }}, {{ p.phone }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div class="field">
+        <label class="field-label" for="category_id">Kind of help</label>
+        <select class="select kind" id="category_id" name="category_id">{{ category_options(categories, 1) }}</select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="description">What do you need?</label>
+        <textarea class="input" id="description" name="description" required
+                  placeholder="A litre of milk and a loaf of rye bread, please."></textarea>
+      </div>
+      <div class="pair">
+        <div class="field">
+          <label class="field-label" for="municipality">Town</label>
+          <select class="input" id="municipality" name="municipality">{{ municipality_options(municipalities) }}</select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="district">District</label>
+          <select class="input" id="district" name="district" data-districts='{{ districts|tojson }}'>
+            {% for d in districts[first_town] %}<option>{{ d }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="address">Exact address (private)</label>
+        <input class="input" id="address" name="address" placeholder="Street, house and flat" autocomplete="street-address" aria-describedby="privacy-title">
+      </div>
+      <div class="bottom">
+        <div class="field">
+          <label class="field-label" for="volunteers_needed">Number of volunteers</label>
+          <select class="select count" id="volunteers_needed" name="volunteers_needed">
+            {% for n in range(1, 6) %}<option>{{ n }}</option>{% endfor %}
+          </select>
+        </div>
+        <button>Post request</button>
+      </div>
+    </form>
+    <div class="ask-side">
+      <aside class="aside" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Who sees my address?</h2>
+        <p>Neighbours see your district and town.</p>
+        <p>Only volunteers who accept your request can see your exact address and phone number.</p>
+      </aside>
+      <section class="card picker" aria-labelledby="picker-title">
+        <h2 id="picker-title">Choose your district on the map</h2>
+        <p class="visually-hidden" role="status" id="map-status"></p>
+        <div id="district-picker" data-districts='{{ district_points(region_id)|tojson }}'></div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Offer the districts of the chosen town.
+  (function () {
+    var town = document.getElementById("municipality");
+    var district = document.getElementById("district");
+    var byTown = JSON.parse(district.dataset.districts);
+    town.addEventListener("change", function () {
+      district.replaceChildren.apply(district, (byTown[town.value] || []).map(function (name) {
+        return new Option(name, name);
+      }));
+    });
+  })();
+</script>
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='map.js') }}"></script>
+{% endblock %}

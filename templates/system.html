@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Databases | {% endblock %}
+{% block content %}
+{% set rows = database_rows(status) %}
+{% set table_names = {'requests': 'Request', 'offers': 'Offer', 'assignments': 'Volunteer join',
+                      'messages': 'Message', 'thanks': 'Thank you', 'complaints': 'Report'} %}
+{% set results = {'applied': 'Replicated', 'pending': 'Waiting', 'lost': 'Lost in failover'} %}
+<div class="page">
+  <h1 class="page-title">Databases</h1>
+
+  {% if me.role == 'admin' %}
+  <div class="db-actions">
+    <form method="post" class="db-actions inner">
+      <label for="crash-region" class="visually-hidden">Region</label>
+      <select class="select" id="crash-region" name="region_id">
+        {% for r in regions %}<option value="{{ r.region_id }}">{{ region_names[r.region_id] }}{% if r.active_copy != 'primary' %} (down){% endif %}</option>{% endfor %}
+      </select>
+      <button class="danger crash" name="action" value="fail">Crash region</button>
+      <button class="quiet recover" name="action" value="recover">Recover</button>
+    </form>
+    <form method="post" class="push">
+      <button class="concurrency" name="action" value="concurrency">Run concurrency test</button>
+    </form>
+  </div>
+  {% if demo %}
+  <div class="result" role="status">
+    <p class="notice">Two volunteers pressed “I’ll help” on <a href="{{ url_for('request_detail', request_id=demo.request_id) }}">{{ demo.request_id }}</a> at the same moment.</p>
+    {% for d in demo.results %}
+      <p class="notice {{ '' if d.ok else 'error' }}">{{ d.volunteer }}: {{ d.message }}</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endif %}
+
+  <div class="table-scroll">
+  <table class="table">
+    <caption class="visually-hidden">All 14 databases: every primary and its backup</caption>
+    <thead>
+      <tr><th scope="col">Database</th><th scope="col">Primary host</th><th scope="col">Status</th>
+          <th scope="col">Backup host</th><th scope="col">Status</th><th scope="col">Replication lag</th></tr>
+    </thead>
+    <tbody>
+    {% for row in rows %}
+      {% set p, b = row.primary, row.backup %}
+      <tr>
+        <td>{{ row.name }}<br><span class="muted small">{% for table, count in p.counts.items() %}{% if loop.first %}{{ '{:,}'.format(count) }} {{ table }}{% endif %}{% endfor %}</span></td>
+        <td>{{ row.primary_host }}</td>
+        <td>{% if p.role == 'primary' %}<span class="tag primary">Primary</span>{% else %}<span class="tag down">Down</span>{% endif %}</td>
+        <td>{{ row.backup_host }}</td>
+        <td>{% if b.role == 'primary' %}<span class="tag primary">Serving</span>{% else %}<span class="tag backup">Backup</span>{% endif %}</td>
+        <td>
+          {% if p.role != 'primary' %}Paused{% if p.lost %}, {{ p.lost }} lost{% endif %}
+          {% elif not row.region_id %}Eager, in sync
+          {% elif p.pending %}{{ p.pending }} waiting
+          {% else %}In sync{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  <div class="head-row">
+    <h2 class="section-title">Replication log</h2>
+    {% if me.role == 'admin' %}
+    <form method="post"><button class="quiet" name="action" value="replicate">Replicate now</button></form>
+    {% endif %}
+  </div>
+  <div class="table-scroll">
+  <table class="table log">
+    <caption class="visually-hidden">Latest changes copied from regional primaries to their backups, about {{ lag }} seconds later</caption>
+    <thead>
+      <tr><th scope="col">Time (EET)</th><th scope="col">Database</th><th scope="col">Destination</th>
+          <th scope="col">Event</th><th scope="col">Result</th></tr>
+    </thead>
+    <tbody>
+    {% for entry in log %}
+      <tr>
+        <td>{{ entry.created_at|clock(true) }}</td>
+        <td>{{ region_names[entry.region_id] }}</td>
+        <td>{{ region_names[region_backup[entry.region_id]] }}</td>
+        <td>{{ table_names.get(entry.tbl, entry.tbl|capitalize) }} {{ 'deleted' if entry.op == 'delete' else 'saved' }}</td>
+        <td>{{ results.get(entry.status, entry.status|capitalize) }}{% if entry.applied_at %} at {{ entry.applied_at|clock(true) }}{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">No changes yet. Create a request or accept one.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  {% if me.role == 'admin' %}
+  <h2 class="section-title">Users and help categories</h2>
+  <div class="admin-tools">
+    <section class="card" aria-labelledby="users-title">
+      <h3 id="users-title">Block a user</h3>
+      <form method="get" class="row" role="search">
+        <label for="user-query" class="visually-hidden">Name or email</label>
+        <input class="input" id="user-query" name="q" type="search" value="{{ q }}" placeholder="Name or email">
+        <button>Find</button>
+      </form>
+      {% if found %}
+      <ul class="people" role="list">
+        {% for u in found %}
+        <li>
+          <span>{{ u.name }}<br><span class="muted small">{{ u.role|capitalize }} in {{ region_names[u.home_region_id] }}{% if u.blocked %}, blocked{% endif %}</span></span>
+          <form method="post">
+            <input type="hidden" name="action" value="block">
+            <input type="hidden" name="q" value="{{ q }}">
+            <input type="hidden" name="user_id" value="{{ u.user_id }}">
+            <input type="hidden" name="blocked" value="{{ 0 if u.blocked else 1 }}">
+            <button class="{{ 'quiet' if u.blocked else 'danger' }}">{{ 'Unblock' if u.blocked else 'Block' }}</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+    <section class="card" aria-labelledby="category-title">
+      <h3 id="category-title">Add a help category</h3>
+      <form method="post" class="row">
+        <input type="hidden" name="action" value="category">
+        <label for="category-name" class="visually-hidden">New help category</label>
+        <input class="input" id="category-name" name="name" placeholder="New help category" required>
+        <button>Add</button>
+      </form>
+      <p class="muted note">Saved in both central copies at once, then copied to every region in about {{ lag }} s.</p>
+    </section>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

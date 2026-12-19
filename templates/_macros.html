@@ -1,0 +1,30 @@
+{# Form pieces shared by several pages. #}
+
+{% macro category_options(categories, selected=None) %}
+  {% for c in categories %}
+    <option value="{{ c.category_id }}" {% if selected|string == c.category_id|string %}selected{% endif %}>{{ c.name }}</option>
+  {% endfor %}
+{% endmacro %}
+
+{# "All kinds of help" drop-down used above request lists. #}
+{% macro category_filter(categories, selected, id='filter-category', extra='') %}
+  <label for="{{ id }}" class="visually-hidden">Kind of help</label>
+  <select id="{{ id }}" name="category_id" class="select kind {{ extra }}" data-autosubmit>
+    <option value="">All kinds of help</option>
+    {{ category_options(categories, selected) }}
+  </select>
+{% endmacro %}
+
+{# "Newest first" drop-down. #}
+{% macro sort_filter(selected, id='filter-sort') %}
+  <label for="{{ id }}" class="visually-hidden">Sort</label>
+  <select id="{{ id }}" name="sort" class="select sort" data-autosubmit>
+    <option value="new" {% if selected != 'old' %}selected{% endif %}>Newest first</option>
+    <option value="old" {% if selected == 'old' %}selected{% endif %}>Oldest first</option>
+  </select>
+{% endmacro %}
+
+{% macro municipality_options(municipalities, selected=None) %}
+  {% for m in municipalities %}<option {% if m == selected %}selected{% endif %}>{{ m }}</option>{% endfor %}
+{% endmacro %}
+
